@@ -96,24 +96,30 @@ Done since this direction was set:
 - ✅ **Release automation** — `.github/workflows/release.yml` publishes a
   GitHub Release when the integration manifest version lands on `main`, keyed
   off `CHANGELOG.md`.
+- ✅ **The integration installs the engine** — after the user confirms, during
+  setup or from Repairs (`engine.py`, `repairs.py`).
+
+The two-piece design was confirmed again in December 2026, over shipping an app
+only. Home Assistant now calls add-ons "apps".
 
 Remaining:
 
 1. **HACS default-store submission.** In-repo readiness is done: `hassfest` +
    `hacs/action` run in CI (`.github/workflows/validate.yml`), `hacs.json`
    carries the required `name`, the manifest keys are hassfest-ordered, and
-   there are tagged releases. Two external steps remain, neither of which can
-   be done from inside this repo:
-   - **Brands.** The `voicebm` domain must be added to
-     [home-assistant/brands](https://github.com/home-assistant/brands) (a
-     256×256 `icon.png` + 512×512 `logo.png` submitted there) — that's why the
-     CI HACS check currently ignores `brands`. Needs real VoiceBM brand art and
-     a PR to their repo; remove the `ignore: brands` line in `validate.yml` once
-     accepted.
+   there are tagged releases. Two steps remain:
+   - **Icon.** HACS needs a brand icon. Since Home Assistant 2026.3 it can ship
+     in this repository as `custom_components/voicebm/brand/icon.png`, so no PR to
+     [home-assistant/brands](https://github.com/home-assistant/brands) is needed.
+     It needs real VoiceBM art; remove the `ignore: brands` line in
+     `validate.yml` when it is added.
    - **Default-store listing.** Submit the repo to
-     [hacs/default](https://github.com/hacs/default) once brands lands and the
+     [hacs/default](https://github.com/hacs/default) once the icon is in and the
      validation is fully green (no ignored checks). Until then, users install it
      as a custom repository, which works today.
+2. **Prebuilt engine image.** The engine is built on each user's device, which is
+   slow and can fail. Publish it to a container registry and set `image:` in the
+   engine's `config.yaml`.
 
 ## Non-goals
 

@@ -56,3 +56,22 @@ jobs:
       - uses: actions/setup-node@v4
       - name: Panel syntax check
         run: node --check custom_components/voicebm/frontend/voicebm-panel.js
+
+  tests:
+    name: Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+      - name: Install Home Assistant and test tools
+        run: |
+          pip install -r tests/requirements.txt
+          # Match the library versions this Home Assistant release ships with.
+          constraints=$(python -c "import homeassistant, pathlib; print(pathlib.Path(homeassistant.__file__).with_name('package_constraints.txt'))")
+          pip install habluetooth aiohasupervisor paho-mqtt -c "$constraints"
+      - name: Run tests
+        run: python -m pytest

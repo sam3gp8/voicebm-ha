@@ -28,11 +28,13 @@ from homeassistant.helpers.selector import (
     NumberSelectorMode,
 )
 
+from . import engine
 from .const import (
     CONF_BACKEND_STT,
     CONF_GALLERY_DIR,
     CONF_IDENTITY_INJECT,
     CONF_IDENTITY_WAIT_MS,
+    CONF_INSTALL_ENGINE,
     CONF_SHARE_DIR,
     DEFAULT_GALLERY_DIR,
     DEFAULT_IDENTITY_INJECT,
@@ -57,6 +59,8 @@ class VoiceBMConfigFlow(ConfigFlow, domain=DOMAIN):
 
     VERSION = 1
 
+    _backend_stt: str
+
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
@@ -72,18 +76,14 @@ class VoiceBMConfigFlow(ConfigFlow, domain=DOMAIN):
             return self.async_abort(reason="no_backend_stt")
 
         if user_input is not None:
-            return self.async_create_entry(
-                title="VoiceBM (Whisper + Identity)",
-                data={CONF_BACKEND_STT: user_input[CONF_BACKEND_STT]},
-            )
+            self._backend_stt = user_input[CONF_BACKEND_STT]
+            return await self.async_step_engine()
 
         if len(candidates) == 1:
             # Exactly one other STT engine (the common case: just Whisper) —
             # nothing to ask; wire it up directly.
-            return self.async_create_entry(
-                title="VoiceBM (Whisper + Identity)",
-                data={CONF_BACKEND_STT: candidates[0]},
-            )
+            self._backend_stt = candidates[0]
+            return await self.async_step_engine()
 
         schema = vol.Schema(
             {
@@ -94,6 +94,25 @@ class VoiceBMConfigFlow(ConfigFlow, domain=DOMAIN):
         )
         return self.async_show_form(
             step_id="user", data_schema=schema, errors=errors
+        )
+
+    async def async_step_engine(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Offer to install the engine app if it isn't there yet."""
+        if user_input is None and await engine.async_engine_missing(self.hass):
+            return self.async_show_form(
+                step_id="engine",
+                data_schema=vol.Schema(
+                    {vol.Required(CONF_INSTALL_ENGINE, default=True): BooleanSelector()}
+                ),
+                description_placeholders={"repository": engine.ENGINE_REPOSITORY},
+            )
+        if user_input is not None and user_input[CONF_INSTALL_ENGINE]:
+            engine.async_start_engine_install(self.hass)
+        return self.async_create_entry(
+            title="VoiceBM (Whisper + Identity)",
+            data={CONF_BACKEND_STT: self._backend_stt},
         )
 
     @staticmethod
