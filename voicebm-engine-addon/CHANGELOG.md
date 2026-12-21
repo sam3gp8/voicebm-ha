@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.12.0 — keep the audio of assigned samples
+- The daily cleanup job deleted the recording of every enrolled sample 3 days
+  after it was assigned, so it could no longer be played. Recordings are now
+  kept by default, until the sample or the identity is deleted. Set `voicebm.keep_recordings: false` to restore the
+  3-day deletion. Audio that was already deleted can't be recovered.
+- Merging speakers lost their audio (it was looked for in the wrong folder) and
+  wrote no sample list, so the merged person showed 0 samples. Both now carry
+  over.
+
 ## 3.11.0 — hide the sidebar panel in integration mode
 - In `stt.mode: integration` (the default) the Flask dashboard and its Ingress
   proxy already idle — the integration's native **VoiceBM Speakers** panel is

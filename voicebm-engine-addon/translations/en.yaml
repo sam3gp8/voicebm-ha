@@ -13,7 +13,10 @@ configuration:
     description: Cosine-similarity thresholds per pipeline
   voicebm:
     name: Engine tunables
-    description: Gallery cap, lead trim, injection switches
+    description: >-
+      Gallery cap, lead trim, injection switches. keep_recordings keeps the audio
+      of assigned samples so it can be played back; turn it off to delete that
+      audio 3 days after assignment (voiceprints are always kept).
   active:
     name: Built-in speech-to-text (Active pipeline)
     description: >-
