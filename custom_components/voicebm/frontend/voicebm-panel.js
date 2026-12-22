@@ -106,10 +106,13 @@ class VoiceBMPanel extends HTMLElement {
 
     const pendingRows = (d.pending || []).map((p) => `
       <div class="row" data-pending="${p.id}">
-        <audio class="grow" controls preload="metadata" src="${_esc(p.audio_url || (audioBase + encodeURIComponent(p.id)))}"></audio>
+        <div class="grow">
+          <audio controls preload="metadata" src="${_esc(p.audio_url || (audioBase + encodeURIComponent(p.id)))}"></audio>
+          <div class="muted">${_esc(_describeMatch(p.match))}</div>
+        </div>
         <input type="text" placeholder="Name this speaker" data-name="${p.id}" style="width:160px" />
         <button data-enroll="${p.id}">Enroll</button>
-      </div>`).join("") || `<div class="empty">No unrecognized voices waiting. Speak a command to your assistant to populate this.</div>`;
+      </div>`).join("") || `<div class="empty">No voices waiting. Speak a command to your assistant to populate this.</div>`;
 
     const enrolledRows = (d.enrolled || []).map((e) => `
       <div class="row" data-person="${e.person_id}">
@@ -128,6 +131,7 @@ class VoiceBMPanel extends HTMLElement {
       ${d.error ? `<div class="card err">Couldn't read the gallery: ${_esc(d.error)}</div>` : ""}
       <div class="card">
         <h2>Pending voices</h2>
+        <div class="muted">Your latest commands, recognized or not. Enroll a clip to teach VoiceBM that voice.</div>
         ${pendingRows}
       </div>
       <div class="card">
@@ -144,7 +148,9 @@ class VoiceBMPanel extends HTMLElement {
         const id = b.getAttribute("data-enroll");
         const nm = body.querySelector(`[data-name="${CSS.escape(id)}"]`).value.trim();
         if (!nm) { alert("Enter a name first."); return; }
-        this._do({ type: "voicebm/enroll", pending_id: id, display_name: nm });
+        const clip = (this._data.pending || []).find((p) => p.id === id);
+        this._do({ type: "voicebm/enroll", pending_id: id, display_name: nm },
+          _enrollWarning(clip && clip.match, nm));
       }));
 
     body.querySelectorAll("[data-rename]").forEach((b) =>
@@ -236,6 +242,36 @@ class VoiceBMPanel extends HTMLElement {
       alert("Delete failed: " + (e && e.message || e));
     }
   }
+}
+
+// What the engine made of a pending clip, in words.
+function _describeMatch(match) {
+  const [best, next] = (match && match.candidates) || [];
+  if (!best) return "";
+  const score = (c) => `${c.display_name} (${c.score.toFixed(2)})`;
+  const runnerUp = next ? `, then ${score(next)}` : "";
+  if (match.reason === "accepted") return `Recognized as ${score(best)}${runnerUp}`;
+  if (match.reason === "ambiguous") return `Too close to call: ${score(best)}${runnerUp}`;
+  return `Not recognized. Closest: ${score(best)}${runnerUp}`;
+}
+
+// A question to confirm before enrolling a clip that doesn't sound like `name`,
+// or undefined when nothing speaks against it.
+function _enrollWarning(match, name) {
+  const candidates = (match && match.candidates) || [];
+  const best = candidates[0];
+  if (!best) return undefined;
+  const pid = name.toLowerCase().replaceAll(" ", "_");  // same rule as ws_enroll
+  const target = candidates.find((c) => c.person_id === pid);
+  if (best.person_id !== pid && best.score >= match.threshold) {
+    return `This clip sounds more like ${best.display_name} (${best.score.toFixed(2)}). ` +
+      `Enroll it as "${name}" anyway? A wrong sample makes both harder to tell apart.`;
+  }
+  if (target && target.score < match.threshold) {
+    return `This clip scores only ${target.score.toFixed(2)} for ${target.display_name}. ` +
+      `Enroll it if you're sure it is them.`;
+  }
+  return undefined;
 }
 
 function _esc(s) {

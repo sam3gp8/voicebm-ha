@@ -1,6 +1,6 @@
 ---
 name: VoiceBM engine
-version: "3.12.0"
+version: "3.13.0"
 slug: voicebm
 description: Engine backend for the VoiceBM Home Assistant integration — local voice biometrics that identify speakers and publish identity signals via MQTT
 url: https://github.com/cybericebyte/VoiceBM
@@ -66,11 +66,14 @@ options:
   thresholds:
     passive: 0.22
     active: 0.50
+    active_margin: 0.05
     ambient_context: 0.18
     ambient_margin: 0.05
   voicebm:
     gallery_max: 75
     keep_recordings: true
+    min_speech_s: 0.5
+    voice_off_s: 30
     active_lead_trim_ms: 0
     inject_identity: true
     transcript_preferred: true
@@ -119,11 +122,14 @@ schema:
   thresholds:
     passive: float
     active: float
+    active_margin: float(0,1)?
     ambient_context: float
     ambient_margin: float
   voicebm:
     gallery_max: int(1,)
     keep_recordings: bool?
+    min_speech_s: float(0,)?
+    voice_off_s: int(0,)?
     active_lead_trim_ms: int(0,)
     inject_identity: bool
     transcript_preferred: bool

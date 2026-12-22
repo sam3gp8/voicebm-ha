@@ -1,3 +1,22 @@
+## [1.2.0] — more precise speaker attribution
+
+**Fewer wrong names. Update the engine app to 3.13.0 as well: most of this lives there.**
+
+- **Close calls are reported as unknown.** The best match must now be clearly
+  ahead of the second best. Expect more "unknown" at first. If one person is
+  enrolled under two names, merge them, or they will tie.
+- **The panel shows what the engine heard.** Each pending clip lists the best
+  guess, its score and the runner-up, and you are asked to confirm before
+  enrolling a clip that doesn't sound like that person.
+- **Adding the speaker's name to the transcript works.** It waited for a sensor
+  that nothing updated. It now waits for the engine's answer to its own request.
+
+Engine app (3.13.0):
+- Enrolling, renaming, merging and deleting take effect on the next command.
+- Live threshold changes and per-person thresholds survive restarts.
+- `binary_sensor.<person>_voice` turns off 30 seconds after they speak.
+- See the engine changelog for the rest, including the new options.
+
 ## [1.1.0] — VoiceBM installs its own engine
 
 **Adding the integration now offers to install the engine, so there is only one thing to install.**

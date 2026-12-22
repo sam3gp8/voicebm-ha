@@ -10,13 +10,19 @@ configuration:
     description: Broker connection
   thresholds:
     name: Match thresholds
-    description: Cosine-similarity thresholds per pipeline
+    description: >-
+      Cosine-similarity thresholds per pipeline. active_margin is how far ahead
+      of the second-best person the best one must be; closer than that is
+      reported as unknown.
   voicebm:
     name: Engine tunables
     description: >-
       Gallery cap, lead trim, injection switches. keep_recordings keeps the audio
       of assigned samples so it can be played back; turn it off to delete that
-      audio 3 days after assignment (voiceprints are always kept).
+      audio 3 days after assignment (voiceprints are always kept). Clips with less
+      than min_speech_s seconds of speech are not identified. voice_off_s turns a
+      person's voice sensor off that many seconds after they speak (0 = stays on
+      until the next command).
   active:
     name: Built-in speech-to-text (Active pipeline)
     description: >-
