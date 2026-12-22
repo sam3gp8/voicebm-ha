@@ -20,6 +20,7 @@ import json
 import logging
 import os
 from pathlib import Path
+from urllib.parse import quote
 
 import voluptuous as vol
 from datetime import timedelta
@@ -34,6 +35,7 @@ from .const import (
     CONF_GALLERY_DIR,
     DEFAULT_GALLERY_DIR,
     DOMAIN,
+    SAMPLE_AUDIO_VIEW_URL,
     TOPIC_MERGE_EXECUTE_TRIGGER,
     TOPIC_MERGE_NAME_SET,
     TOPIC_PENDING_ENROLL,
@@ -90,8 +92,7 @@ def _read_samples(base: Path, pid: str) -> dict:
     Offline fallback for the engine round-trip: listing samples is read-only and
     the data lives in enroll/<pid>/metadata.json, which HA Core sees directly.
     Mirrors the shape the engine's sample_manager returns and the panel consumes
-    (event_id / enrolled_at / source); per-sample audio isn't offered here (the
-    panel doesn't use it).
+    (event_id / enrolled_at / source). ws_list_samples adds the audio URLs.
     """
     display = pid.replace("_", " ").title()
     if not pid or "/" in pid or ".." in pid:
@@ -119,6 +120,25 @@ def _read_samples(base: Path, pid: str) -> dict:
         for f in sorted((person_dir / "embeddings").glob("*.txt")):
             out.append({"event_id": f.stem, "enrolled_at": "", "source": ""})
     return {"person_id": pid, "display_name": display, "samples": out, "offline": True}
+
+
+def _sample_wav(base: Path, pid: str, event_id: str) -> Path | None:
+    """Locate an assigned sample's recording, or None if there isn't one.
+
+    Enrolling MOVES the clip out of pending_active/ to
+    enroll/<pid>/recordings/<event_id>.wav.
+    """
+    for part in (pid, event_id):
+        if not part or part in (".", "..") or "/" in part or "\\" in part or "\0" in part:
+            return None
+    wav = base / "enroll" / pid / "recordings" / f"{event_id}.wav"
+    return wav if wav.is_file() else None
+
+
+def _playable_ids(base: Path, pid: str, samples: list[dict]) -> set[str]:
+    """Event ids whose recording is still on disk."""
+    ids = (str(s.get("event_id") or "") for s in samples)
+    return {eid for eid in ids if _sample_wav(base, pid, eid)}
 
 
 def _read_pending(base: Path) -> list[dict]:
@@ -163,6 +183,7 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_list_samples)
     websocket_api.async_register_command(hass, ws_delete_samples)
     hass.http.register_view(VoiceBMPendingAudioView())
+    hass.http.register_view(VoiceBMSampleAudioView())
 
 
 # --------------------------------------------------------------------------- #
@@ -293,19 +314,35 @@ async def _sample_request(hass, req_topic, res_topic, payload, match_person, tim
 @websocket_api.async_response
 async def ws_list_samples(hass, connection, msg):
     pid = msg["person_id"]
+    base = _gallery_dir(hass)
     try:
         data = await _sample_request(
             hass, TOPIC_SAMPLES_LIST_REQ, TOPIC_SAMPLES_LIST_RES, {"person_id": pid}, pid
         )
-        connection.send_result(msg["id"], data)
     except asyncio.TimeoutError:
         # The engine didn't answer — most often it's mid-restart. Listing is
         # read-only, so fall back to reading the samples off disk instead of
         # erroring; the panel shows them either way. (Deleting still needs the
         # engine and will surface its own timeout if it's down.)
-        base = _gallery_dir(hass)
         data = await hass.async_add_executor_job(_read_samples, base, pid)
-        connection.send_result(msg["id"], data)
+
+    # An <audio> element can't send HA's auth header, so hand it signed URLs.
+    # Samples without a recording on disk get none, and the panel says so.
+    samples = data.get("samples") or []
+    playable = await hass.async_add_executor_job(_playable_ids, base, pid, samples)
+    for sample in samples:
+        eid = str(sample.get("event_id") or "")
+        if eid in playable:
+            sample["audio_url"] = _signed_sample_url(hass, pid, eid)
+    connection.send_result(msg["id"], data)
+
+
+def _signed_sample_url(hass: HomeAssistant, pid: str, event_id: str) -> str:
+    path = f"{SAMPLE_AUDIO_VIEW_URL}/{quote(pid, safe='')}/{quote(event_id, safe='')}"
+    signed = async_sign_path(hass, path, timedelta(hours=1))
+    # async_sign_path returns the path decoded; put the escaped one back so
+    # names containing e.g. "?" or "#" still form a valid URL.
+    return f"{path}?{signed.rpartition('?')[2]}"
 
 
 @websocket_api.websocket_command(
@@ -364,5 +401,25 @@ class VoiceBMPendingAudioView(HomeAssistantView):
         path = next((p for p in candidates if p.is_file()), None)
         if path is None:
             return web.Response(status=404)
-        data = await hass.async_add_executor_job(path.read_bytes)
-        return web.Response(body=data, content_type="audio/wav")
+        # FileResponse answers Range requests, which Safari / the iOS app
+        # require before they will play audio at all.
+        return web.FileResponse(path, headers={"Content-Type": "audio/wav"})
+
+
+class VoiceBMSampleAudioView(HomeAssistantView):
+    """Serve the WAV of a sample already assigned to a person."""
+
+    url = SAMPLE_AUDIO_VIEW_URL + "/{person_id}/{event_id}"
+    name = "api:voicebm:sample_audio"
+    requires_auth = True
+
+    async def get(self, request, person_id: str, event_id: str):
+        from aiohttp import web
+
+        hass = request.app["hass"]
+        path = await hass.async_add_executor_job(
+            _sample_wav, _gallery_dir(hass), person_id, event_id
+        )
+        if path is None:
+            return web.Response(status=404)
+        return web.FileResponse(path, headers={"Content-Type": "audio/wav"})

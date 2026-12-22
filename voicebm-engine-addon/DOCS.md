@@ -481,6 +481,9 @@ than copied in by hand. See that overlay's README.
 - `mqtt.use_addon_mqtt_service` — when true (default), pulls broker/user/pass
   from the Mosquitto broker add-on automatically via the Supervisor. Turn
   off and fill in `mqtt.broker` etc. to point at an external broker.
+- `voicebm.keep_recordings` — when true (default), the audio of samples assigned
+  to a person is kept so it can be played from the Speakers panel. When false,
+  that audio is deleted 3 days after assignment; voiceprints are always kept.
 - `thresholds.*`, `voicebm.*` — same tunables as upstream's `config.json`
   (`gallery_max`, `active_lead_trim_ms`, `inject_identity`,
   `transcript_preferred`, match thresholds). These can also be changed live
