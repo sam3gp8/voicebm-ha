@@ -1,3 +1,18 @@
+## [1.1.0] — VoiceBM installs its own engine
+
+**Adding the integration now offers to install the engine, so there is only one thing to install.**
+
+- **One-step install.** If the engine is missing, setup asks whether to install it.
+  After you confirm, VoiceBM adds this repository to the app store, then installs,
+  configures and starts the engine in the background. The Repairs issue for a
+  missing engine now has the same install button.
+- **Engine management works again on Home Assistant 2026.1 and later.** Those
+  versions removed a helper the integration imported, so it silently stopped
+  checking for, configuring and starting the engine.
+- **The engine is found however it was installed.** Only a copy in `/addons` was
+  recognized. One installed from a GitHub repository was reported as missing.
+- Requires Home Assistant 2024.11 or later.
+
 ## [1.0.5] — play samples after they're assigned to a person
 
 **Assigned voice samples can now be played from the Speakers panel. Update the engine add-on to 3.12.0 as well, or their audio is still deleted after 3 days.**

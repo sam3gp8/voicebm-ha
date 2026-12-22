@@ -4,6 +4,7 @@ DOMAIN = "voicebm"
 
 # --- config entry keys ---
 CONF_BACKEND_STT = "backend_stt_entity"      # existing Whisper STT entity to transcribe with
+CONF_INSTALL_ENGINE = "install_engine"         # setup form only, never stored
 CONF_LANGUAGES = "languages"
 CONF_IDENTITY_INJECT = "identity_inject"
 CONF_IDENTITY_WAIT_MS = "identity_wait_ms"

@@ -7,6 +7,13 @@
         "data": {
           "backend_stt_entity": "Transcription engine (your Whisper)"
         }
+      },
+      "engine": {
+        "title": "Install the VoiceBM engine",
+        "description": "VoiceBM identifies speakers with an engine that runs as a Home Assistant app. It isn't installed yet.\n\nIf you agree, VoiceBM adds {repository} to your app store, then installs and starts the engine. Your system builds it, which can take several minutes and continues in the background. Transcription works in the meantime.",
+        "data": {
+          "install_engine": "Install the engine now"
+        }
       }
     },
     "abort": {
@@ -30,8 +37,15 @@
   },
   "issues": {
     "engine_addon_missing": {
-      "title": "VoiceBM engine add-on not installed",
-      "description": "Speaker identity needs the VoiceBM engine add-on (it runs the voice-biometrics ML that cannot run inside Home Assistant Core). Copy the package's addon-voicebm folder into /addons on your system, then Settings > Add-ons > Add-on Store > (menu) > Check for updates, and install VoiceBM engine from Local add-ons. The integration will configure and start it automatically. Transcription keeps working in the meantime."
+      "title": "The VoiceBM engine is not installed",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Install the VoiceBM engine",
+            "description": "VoiceBM can't identify speakers without its engine, which runs as a Home Assistant app.\n\nSelect Submit to add {repository} to your app store, then install and start the engine. Your system builds it, which can take several minutes and continues in the background. If the install fails, this message comes back and the log shows the reason. Transcription keeps working in the meantime."
+          }
+        }
+      }
     }
   }
 }

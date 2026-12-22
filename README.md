@@ -1,4 +1,4 @@
-<!-- Release 1.0.4 · integration 1.0.4 · engine add-on 3.11.0 -->
+<!-- Release 1.1.0 · integration 1.1.0 · engine add-on 3.12.0 -->
 # voicebm-ha — the VoiceBM integration for Home Assistant
 
 **A Home Assistant integration that adds speaker identity to your voice
@@ -33,10 +33,9 @@ Behind it runs one dependency:
 
 - **`voicebm-engine-addon/`** — the **engine add-on**. It runs the original
   VoiceBM biometrics; it lives in its own container because the ML needs a glibc
-  ONNX runtime, which can't run inside HA Core's Alpine environment. You install
-  it once, and the integration configures and starts it for you (it self-heals
-  the add-on into `integration` mode over the Supervisor, the same companion
-  pattern Z-Wave JS and Matter use).
+  ONNX runtime, which can't run inside HA Core's Alpine environment. The
+  integration installs it once you confirm, then configures and starts it for you
+  (the same companion pattern Z-Wave JS and Matter use).
 
 The two communicate over MQTT + a shared `/share/voicebm` folder. Transcription
 never depends on identity: if the engine is down you still get Whisper's
@@ -51,19 +50,26 @@ transcript, so adding VoiceBM as your STT engine can't break your voice pipeline
 
 (Or copy `custom_components/voicebm/` into `config/custom_components/` manually.)
 
-### 2. The engine add-on it needs
-Copy the **`voicebm-engine-addon/`** folder into `/addons/` on your HAOS box so
-`/addons/voicebm/config.yaml` exists, then Settings → Add-ons → Add-on Store →
-⋮ → **Check for updates** → install **VoiceBM engine** from *Local add-ons*. The folder
-is flat (`config.yaml`, `Dockerfile`, `rootfs.tar.gz`, docs) so any copy method
-works. First start builds the image on-device (needs internet, a few minutes).
+### 2. The engine app
+The engine is a Home Assistant app (apps were formerly called add-ons). VoiceBM
+offers to install it when you add the integration in step 3. If you agree, it
+adds this repository to your app store, then installs, configures and starts
+**VoiceBM engine**. The first install builds the image on your device, so it
+needs internet and takes a few minutes.
 
-> Prefer an add-on repository? Point Settings → Add-ons → Add-on Store → ⋮ →
-> Repositories at `https://github.com/sam3gp8/voicebm-ha` and install from there.
+If you skipped it, or an install failed, open Settings → System → **Repairs** and
+choose *The VoiceBM engine is not installed*.
+
+> **By hand instead:** either add `https://github.com/sam3gp8/voicebm-ha` as a
+> repository in the app store and install **VoiceBM engine** from there, or copy
+> **`voicebm-engine-addon/`** to your HAOS box so `/addons/voicebm/config.yaml`
+> exists, check for updates in the app store, and install it from the local apps.
+> The integration finds the engine either way.
 
 ### 3. Wire it up
 1. Settings → Devices & Services → **Add Integration** → **VoiceBM** (auto-picks
-   your Whisper if it's the only other STT engine).
+   your Whisper if it's the only other STT engine). Leave *Install the engine now*
+   on, unless you already have the engine.
 2. Settings → Voice assistants → your pipeline → **Speech-to-text** →
    **VoiceBM (Whisper + Identity)**.
 3. Speak a couple of commands, then open **VoiceBM Speakers** in the sidebar →
