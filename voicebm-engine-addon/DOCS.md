@@ -421,9 +421,10 @@ automation:
           payload: '{"display_name": "{{ trigger.event.data.person }}"}'
 ```
 
-The bridge enrolls VoiceBM's newest pending voice under that name (via the
-same enroll path the panel uses), but only if that pending clip is fresh
-(≤30s), so it can't mislabel an older clip. Result: voice profiles build
+The bridge enrolls the clip recorded at the moment of the event under that name
+(via the same enroll path the panel uses). It enrolls nothing if several clips
+were recorded around then, or if the clip sounds like someone else who is
+already enrolled. Result: voice profiles build
 themselves from ordinary conversation, under the *right* names, with no
 manual clicks.
 
@@ -486,10 +487,23 @@ than copied in by hand. See that overlay's README.
   that audio is deleted 3 days after assignment; voiceprints are always kept.
 - `thresholds.*`, `voicebm.*` — same tunables as upstream's `config.json`
   (`gallery_max`, `active_lead_trim_ms`, `inject_identity`,
-  `transcript_preferred`, match thresholds). These can also be changed live
-  from the Speakers panel or Home Assistant entities — the engine writes back to
-  `config.json` directly, and that file lives on the add-on's persistent
-  storage, so it isn't reset by add-on restarts or updates.
+  `transcript_preferred`, match thresholds). The match threshold, per-person
+  thresholds and gallery cap can also be changed live from Home Assistant
+  entities. Those changes survive restarts; changing the add-on option itself
+  replaces the live value on the next start.
+  - `thresholds.active` — the score a voice needs to be named.
+  - `thresholds.active_margin` — how far ahead of the second-best person it must
+    be. Closer than that is reported as unknown. 0 always takes the best score.
+    If one person is enrolled under two names, merge them, or they will tie.
+  - `voicebm.min_speech_s` — clips with less speech than this are reported as
+    unknown and are not offered for enrollment. 0 turns the check off.
+  - `voicebm.voice_off_s` — seconds until `binary_sensor.<person>_voice` turns
+    off after a command. 0 leaves it on until the next command.
+  - `voicebm.gallery_max` — samples kept per person. Enrolling beyond it deletes
+    the oldest sample.
+  - Every decision is logged with everyone's scores in
+    `/share/voicebm/meta/match_scores.jsonl` (no audio or transcripts), so the
+    threshold and margin can be tuned to your household.
 - `active.*` — which bundled ASR model(s) to run; see
   [Standalone STT](#standalone-stt-the-bundled-transcriber-internal-mode).
 - `stt.*` — transcription mode and its parameters; see

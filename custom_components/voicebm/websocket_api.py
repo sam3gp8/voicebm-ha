@@ -165,6 +165,8 @@ def _read_pending(base: Path) -> list[dict]:
                 "id": cid,
                 "timestamp": e.get("timestamp"),
                 "source": e.get("source", ""),
+                # the engine's scores for this clip; absent before engine 3.13.0
+                "match": e.get("match"),
             }
         )
     # newest first

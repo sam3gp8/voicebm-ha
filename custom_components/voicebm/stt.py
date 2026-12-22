@@ -26,7 +26,7 @@ import os
 import time
 import uuid
 import wave
-from collections.abc import AsyncIterable
+from collections.abc import AsyncIterable, Callable
 
 from homeassistant.components import stt
 from homeassistant.components.stt import (
@@ -41,7 +41,7 @@ from homeassistant.components.stt import (
     SpeechToTextEntity,
 )
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import (
@@ -55,9 +55,8 @@ from .const import (
     DEFAULT_LANGUAGES,
     DEFAULT_SHARE_DIR,
     DOMAIN,
-    NON_SPEAKER_VALUES,
-    TOPIC_ACTIVE_SPEAKER,
     TOPIC_ANALYZE_REQUEST,
+    TOPIC_ANALYZE_RESPONSE,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -141,7 +140,8 @@ class VoiceBMSTTEntity(SpeechToTextEntity):
 
         # Kick off identity (best-effort, fully guarded).
         request_id = str(uuid.uuid4())
-        utt_start = time.time()
+        identity: asyncio.Future[str | None] | None = None
+        unsubscribe: Callable[[], None] | None = None
         try:
             wav_path = await self.hass.async_add_executor_job(
                 self._write_wav, audio, metadata, request_id
@@ -151,6 +151,15 @@ class VoiceBMSTTEntity(SpeechToTextEntity):
             )
             from homeassistant.components import mqtt
 
+            if self._identity_inject:
+                # Subscribe before asking, so the answer can't be missed.
+                identity = asyncio.get_running_loop().create_future()
+                unsubscribe = await mqtt.async_subscribe(
+                    self.hass,
+                    f"{TOPIC_ANALYZE_RESPONSE}/{request_id}",
+                    _resolve_identity(identity),
+                    qos=1,
+                )
             await mqtt.async_publish(self.hass, TOPIC_ANALYZE_REQUEST, payload, qos=1)
             # INFO on purpose while this stack is in validation: one line per
             # utterance proving the identity leg fired, matchable against the
@@ -159,18 +168,22 @@ class VoiceBMSTTEntity(SpeechToTextEntity):
         except Exception as err:  # never let identity break transcription
             _LOGGER.warning("VoiceBM identity request failed (continuing): %s", err)
 
-        # Delegate transcription to the user's existing Whisper STT entity.
-        text = await self._transcribe_with_backend(metadata, audio)
-        if text is None:
-            return SpeechResult(None, SpeechResultState.ERROR)
+        try:
+            # Delegate transcription to the user's existing Whisper STT entity.
+            text = await self._transcribe_with_backend(metadata, audio)
+            if text is None:
+                return SpeechResult(None, SpeechResultState.ERROR)
 
-        # Optionally fold the identified name into the transcript.
-        if self._identity_inject:
-            name = await self._await_identity(utt_start)
-            if name:
-                text = f"{name}: {text}"
+            # Optionally fold the identified name into the transcript.
+            if unsubscribe is not None:
+                name = await self._await_identity(identity)
+                if name:
+                    text = f"{name}: {text}"
 
-        return SpeechResult(text, SpeechResultState.SUCCESS)
+            return SpeechResult(text, SpeechResultState.SUCCESS)
+        finally:
+            if unsubscribe is not None:
+                unsubscribe()
 
     # ---- transcription delegation --------------------------------------
     async def _transcribe_with_backend(
@@ -219,23 +232,27 @@ class VoiceBMSTTEntity(SpeechToTextEntity):
             wf.writeframes(audio)
         return wav_path
 
-    async def _await_identity(self, utt_start: float) -> str | None:
-        """Wait briefly for VoiceBM's verdict on the active_speaker state.
+    async def _await_identity(self, identity: asyncio.Future[str | None]) -> str | None:
+        """Wait briefly for the engine's answer about this utterance."""
+        try:
+            return await asyncio.wait_for(identity, self._identity_wait_ms / 1000.0)
+        except TimeoutError:
+            return None
 
-        We read the add-on's own MQTT-discovery sensor rather than
-        re-subscribing, so this reflects exactly what JARVIS/Ollama see. Only
-        used when identity_inject is on; otherwise identity flows purely via
-        the sensor and this is skipped.
-        """
-        # sensor.voicebm_active_speaker is published by the add-on
-        entity_id = "sensor.voicebm_active_speaker"
-        deadline = time.time() + (self._identity_wait_ms / 1000.0)
-        while time.time() < deadline:
-            state = self.hass.states.get(entity_id)
-            if state is not None and state.last_changed.timestamp() >= utt_start:
-                val = state.state
-                if val not in NON_SPEAKER_VALUES:
-                    return val
-                return None
-            await asyncio.sleep(0.05)
-        return None
+
+def _resolve_identity(identity: asyncio.Future[str | None]) -> Callable:
+    """Build the MQTT callback that puts the speaker's name in the future."""
+
+    @callback
+    def _on_response(msg) -> None:
+        if identity.done():
+            return
+        try:
+            answer = json.loads(msg.payload)
+            usable = answer.get("inject_enabled", True) and not answer.get("is_blocked")
+            name = answer.get("display_name") if usable else None
+        except (ValueError, AttributeError):
+            name = None
+        identity.set_result(name)
+
+    return _on_response

@@ -1,5 +1,34 @@
 # Changelog
 
+## 3.13.0 — more precise speaker attribution
+Fixes:
+- The matcher kept its own copy of the gallery and missed changes made by other
+  services. A new speaker could stay unknown, and a renamed, merged or deleted
+  one could still be named, until a restart. It now reloads when files change.
+- Two services handled every enroll command, and one press of the Home Assistant
+  Enroll button could enroll the two newest clips. Only the matcher does now.
+- Every start overwrote `out/thresholds.json`, losing live threshold changes,
+  per-person thresholds and the gallery cap. An option is now only copied there
+  when it changes.
+- `voicebm.gallery_max` is applied. **It was ignored before: a speaker with more
+  samples than the cap (75 by default) loses the oldest ones the next time a
+  sample is enrolled for them.**
+- A per-person threshold can now be lower than the global one.
+- `sensor.voicebm_active_speaker` is updated in the integration and
+  external-Whisper modes. It used to stay at "none".
+- The JARVIS bridge enrolls only the clip recorded at the moment of the event.
+  It could label someone else's clip from up to 30 seconds earlier.
+
+Stricter matching:
+- `thresholds.active_margin` (0.05): the best score must beat the second best by
+  this much, or the speaker is unknown.
+- `voicebm.min_speech_s` (0.5): clips with less speech are unknown and are not
+  offered for enrollment.
+- `voicebm.voice_off_s` (30): a person's voice sensor turns off this long after
+  they speak, instead of staying on until the next command. 0 restores that.
+- Scores for every decision are logged to `/share/voicebm/meta/match_scores.jsonl`
+  (no audio or transcripts), to tune these values from real use.
+
 ## 3.12.0 — keep the audio of assigned samples
 - The daily cleanup job deleted the recording of every enrolled sample 3 days
   after it was assigned, so it could no longer be played. Recordings are now

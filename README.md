@@ -1,4 +1,4 @@
-<!-- Release 1.1.0 · integration 1.1.0 · engine add-on 3.12.0 -->
+<!-- Release 1.2.0 · integration 1.2.0 · engine add-on 3.13.0 -->
 # voicebm-ha — the VoiceBM integration for Home Assistant
 
 **A Home Assistant integration that adds speaker identity to your voice

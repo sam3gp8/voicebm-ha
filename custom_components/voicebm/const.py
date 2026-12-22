@@ -22,7 +22,7 @@ DEFAULT_GALLERY_DIR = "/share/voicebm"
 
 # --- MQTT topics (must match the VoiceBM engine add-on) ---
 TOPIC_ANALYZE_REQUEST = "voicebm/stt/analyze_request"
-TOPIC_ACTIVE_SPEAKER = "voicebm/active_speaker"
+TOPIC_ANALYZE_RESPONSE = "voicebm/stt/analyze_response"  # + /<request_id>
 TOPIC_PENDING_ENROLL = "voicebm/pending_active/enroll"
 
 TOPIC_MERGE_NAME_SET = "voicebm/thing/merge/name/set"
@@ -33,9 +33,6 @@ TOPIC_SAMPLES_LIST_REQ = "voicebm/samples/list_request"
 TOPIC_SAMPLES_LIST_RES = "voicebm/samples/list_response"
 TOPIC_SAMPLES_DEL_REQ = "voicebm/samples/delete_request"
 TOPIC_SAMPLES_DEL_RES = "voicebm/samples/delete_response"
-
-# Values the engine uses for "no confident speaker"
-NON_SPEAKER_VALUES = {"", "none", "user", "unknown", "unavailable", None}
 
 # Frontend panel
 PANEL_URL_PATH = "voicebm"
