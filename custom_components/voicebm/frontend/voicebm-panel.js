@@ -66,6 +66,7 @@ class VoiceBMPanel extends HTMLElement {
                 box-shadow:var(--ha-card-box-shadow,0 2px 4px rgba(0,0,0,.1));
                 padding:16px; margin-bottom:16px; }
         .card h2 { font-size:16px; font-weight:500; margin:0 0 12px; display:flex; align-items:center; gap:8px; }
+        .srow { flex-wrap:wrap; }
         .row { display:flex; align-items:center; gap:8px; padding:8px 0;
                border-bottom:1px solid var(--divider-color,#eee); }
         .row:last-child { border-bottom:none; }
@@ -198,7 +199,6 @@ class VoiceBMPanel extends HTMLElement {
   }
 
   _renderSamples(panel, pid, samples) {
-    const audioBase = "/api/voicebm/pending_audio/";  // reused for enrolled recordings too
     if (!samples.length) {
       panel.innerHTML = `<div class="muted" style="padding:8px 0 8px 34px">No individual samples recorded for this speaker.</div>`;
       return;
@@ -206,10 +206,13 @@ class VoiceBMPanel extends HTMLElement {
     const rows = samples.map((s) => `
       <div class="row srow" data-eid="${_esc(s.event_id)}" style="padding-left:34px">
         <div class="grow muted">${_esc(s.enrolled_at || s.event_id)}${s.source ? " · " + _esc(s.source) : ""}</div>
+        ${s.audio_url
+          ? `<audio controls preload="none" src="${_esc(s.audio_url)}"></audio>`
+          : `<span class="muted">Audio no longer stored</span>`}
         <button class="danger" data-delsample="${_esc(s.event_id)}">Delete sample</button>
       </div>`).join("");
     panel.innerHTML = `
-      <div class="muted" style="padding:6px 0 6px 34px">Prune a sample if it captured the TV, music, or a visitor — the speaker keeps their other samples.</div>
+      <div class="muted" style="padding:6px 0 6px 34px">Play a sample to check it, and prune it if it captured the TV, music, or a visitor — the speaker keeps their other samples.</div>
       ${rows}`;
     panel.querySelectorAll("[data-delsample]").forEach((b) =>
       b.addEventListener("click", () => {

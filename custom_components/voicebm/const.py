@@ -46,6 +46,8 @@ PANEL_JS_FILENAME = "voicebm-panel.js"
 
 # Authenticated view that serves a pending clip's audio for playback
 AUDIO_VIEW_URL = "/api/voicebm/pending_audio"
+# Same, for a sample that has been assigned to a person
+SAMPLE_AUDIO_VIEW_URL = "/api/voicebm/sample_audio"
 
 
 # --- per-person topic builders (must match the engine add-on) ---

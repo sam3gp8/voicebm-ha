@@ -1,3 +1,19 @@
+## [1.0.5] — play samples after they're assigned to a person
+
+**Assigned voice samples can now be played from the Speakers panel. Update the engine add-on to 3.12.0 as well, or their audio is still deleted after 3 days.**
+
+- The **Samples** list had no player, and the audio endpoint only looked in the
+  pending folder, which a clip leaves as soon as it is assigned. Each sample now
+  has a player, served from the person's own recordings folder.
+- Samples whose audio has already been deleted say "Audio no longer stored".
+- Audio is served with HTTP Range support, which Safari and the iOS app need
+  for playback. This applies to pending clips too.
+
+Engine add-on (3.12.0):
+- Recordings of assigned samples are kept instead of being deleted after 3 days
+  (new `voicebm.keep_recordings` option, on by default).
+- Merging speakers keeps their recordings and sample list.
+
 ## [1.0.4] — stop the spurious "Removing unknown panel voicebm" warning
 
 **Quiets a cosmetic WARNING the integration logged on every Home Assistant start.**
